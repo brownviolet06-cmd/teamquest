@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeamQuest: The Leadership Journey</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#05050f;--surface:#0d0d20;--surface2:#151530;
+  --text:#e8e0ff;--muted:#7070a0;
+  --gold:#ffd700;--gold2:#ffaa00;
+  --crystal:#4a90d9;
+  --trust:#4a90d9;--comm:#8888cc;--conflict:#ff6633;--reflect:#ffd700;--peak:#aaddff;
+}
+body{background:var(--bg);color:var(--text);font-family:'Crimson Text',serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3,.title{font-family:'Cinzel',serif}
+
+/* ─── PARTICLES ─── */
+#particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;animation:float linear infinite;opacity:0}
+@keyframes float{0%{transform:translateY(100vh) scale(0);opacity:0}10%{opacity:.6}90%{opacity:.3}100%{transform:translateY(-10vh) scale(1);opacity:0}}
+
+/* ─── LAYOUT ─── */
+#app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.screen{display:none;width:100%;max-width:960px;animation:fadeIn .5s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── CARDS ─── */
+.card{background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:32px;margin-bottom:20px;backdrop-filter:blur(10px)}
+.card-glow{box-shadow:0 0 40px rgba(74,144,217,.15)}
+
+/* ─── TITLE ─── */
+.game-title{text-align:center;margin-bottom:40px}
+.game-title h1{font-size:clamp(2rem,5vw,3.5rem);font-weight:900;background:linear-gradient(135deg,#ffd700,#ff8800,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-shadow:none;letter-spacing:2px;line-height:1.1}
+.game-title .subtitle{font-size:1.1rem;color:var(--muted);margin-top:8px;letter-spacing:4px;text-transform:uppercase;font-family:'Cinzel',serif}
+.rune-line{display:flex;justify-content:center;gap:12px;margin:16px 0;font-size:1.4rem;opacity:.5}
+
+/* ─── BUTTONS ─── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 28px;border:none;border-radius:10px;font-family:'Cinzel',serif;font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s;letter-spacing:1px;text-transform:uppercase}
+.btn-primary{background:linear-gradient(135deg,#6a3de8,#4a21c0);color:#fff;box-shadow:0 4px 20px rgba(106,61,232,.4)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(106,61,232,.6)}
+.btn-gold{background:linear-gradient(135deg,#ffd700,#ff8800);color:#1a0a00;box-shadow:0 4px 20px rgba(255,215,0,.3)}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,215,0,.5)}
+.btn-outline{background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--text)}
+.btn-outline:hover{background:rgba(255,255,255,.08)}
+.btn-danger{background:linear-gradient(135deg,#e83d3d,#c02121);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+.btn-sm{padding:8px 16px;font-size:.8rem}
+.btn-block{width:100%;justify-content:center;margin-bottom:12px}
+
+/* ─── INPUTS ─── */
+.input-group{margin-bottom:20px}
+.input-group label{display:block;font-family:'Cinzel',serif;font-size:.85rem;color:var(--muted);margin-bottom:8px;letter-spacing:2px;text-transform:uppercase}
+.input-group input{width:100%;background:var(--surface2);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px 18px;color:var(--text);font-family:'Crimson Text',serif;font-size:1.1rem;transition:.2s;outline:none}
+.input-group input:focus{border-color:rgba(106,61,232,.6);box-shadow:0 0 0 3px rgba(106,61,232,.15)}
+.error-msg{background:rgba(232,61,61,.15);border:1px solid rgba(232,61,61,.3);border-radius:8px;padding:12px 16px;color:#ff8888;font-size:.95rem;margin-bottom:16px;display:none}
+.error-msg.show{display:block}
+
+/* ─── DIVIDER ─── */
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:.85rem}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
+
+/* ─── ZONE MAP ─── */
+.zone-map{display:flex;justify-content:center;gap:8px;margin:24px 0;flex-wrap:wrap}
+.zone-pip{width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:1.3rem;transition:.3s;position:relative}
+.zone-pip.completed{border-color:var(--gold);box-shadow:0 0 12px rgba(255,215,0,.4)}
+.zone-pip.current{border-color:var(--crystal);box-shadow:0 0 16px rgba(74,144,217,.5);animation:pulse 2s infinite}
+.zone-pip.locked{opacity:.3}
+@keyframes pulse{0%,100%{box-shadow:0 0 16px rgba(74,144,217,.5)}50%{box-shadow:0 0 28px rgba(74,144,217,.8)}}
+
+/* ─── LOBBY ─── */
+.room-code{font-family:'Cinzel',serif;font-size:3rem;font-weight:900;letter-spacing:8px;color:var(--gold);text-align:center;text-shadow:0 0 30px rgba(255,215,0,.4)}
+.player-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:20px 0}
+.player-card{background:var(--surface2);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:20px;text-align:center;transition:.3s}
+.player-card.ready{border-color:rgba(80,200,80,.4);box-shadow:0 0 20px rgba(80,200,80,.1)}
+.player-avatar{font-size:2.5rem;margin-bottom:8px}
+.player-name{font-family:'Cinzel',serif;font-weight:600;font-size:1rem}
+.player-status{font-size:.85rem;color:var(--muted);margin-top:4px}
+.player-status.ready{color:#80ff80}
+.char-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.75rem;margin-top:6px;font-family:'Cinzel',serif}
+
+/* ─── CHARACTERS ─── */
+.char-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
+@media(min-width:600px){.char-grid{grid-template-columns:repeat(4,1fr)}}
+.char-card{background:var(--surface2);border:2px solid rgba(255,255,255,.1);border-radius:14px;padding:20px;text-align:center;cursor:pointer;transition:.3s}
+.char-card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.3)}
+.char-card.selected{transform:translateY(-4px)}
+.char-card .icon{font-size:2.5rem;margin-bottom:10px}
+.char-card .char-name{font-family:'Cinzel',serif;font-size:.9rem;font-weight:700;margin-bottom:4px}
+.char-card .char-desc{font-size:.8rem;color:var(--muted);line-height:1.4}
+
+/* ─── ZONE INTRO ─── */
+.zone-header{text-align:center;padding:40px 20px}
+.zone-emoji{font-size:5rem;margin-bottom:16px;display:block;animation:zoneFloat 3s ease-in-out infinite}
+@keyframes zoneFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.zone-name{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:900;margin-bottom:12px}
+.zone-scenario{font-size:1.15rem;line-height:1.7;color:rgba(232,224,255,.85);font-style:italic;max-width:640px;margin:0 auto 24px;border-left:3px solid;padding-left:20px}
+
+/* ─── QUESTION ─── */
+.question-zone{text-align:center;margin-bottom:16px}
+.question-zone-name{font-family:'Cinzel',serif;font-size:.85rem;letter-spacing:3px;text-transform:uppercase}
+.timer-bar{height:6px;background:rgba(255,255,255,.1);border-radius:3px;margin:16px 0;overflow:hidden}
+.timer-fill{height:100%;border-radius:3px;transition:width .1s linear;background:linear-gradient(90deg,#4a90d9,#8888cc)}
+.timer-fill.urgent{background:linear-gradient(90deg,#ff4444,#ff8800)!important}
+.timer-text{font-family:'Cinzel',serif;font-size:1rem;text-align:right;margin-bottom:8px}
+.question-text{font-size:1.2rem;line-height:1.6;margin-bottom:24px;text-align:center;color:#fff}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.options{grid-template-columns:1fr}}
+.option-btn{background:var(--surface2);border:2px solid rgba(255,255,255,.1);border-radius:12px;padding:16px 20px;text-align:left;cursor:pointer;transition:.2s;color:var(--text);font-family:'Crimson Text',serif;font-size:1rem;line-height:1.4;display:flex;gap:12px;align-items:flex-start}
+.option-btn:hover:not(:disabled){background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
+.option-btn:disabled{cursor:not-allowed}
+.option-btn.correct{background:rgba(80,200,80,.15)!important;border-color:rgba(80,200,80,.5)!important;color:#80ff80!important}
+.option-btn.wrong{background:rgba(232,80,80,.15)!important;border-color:rgba(232,80,80,.4)!important;color:#ff8080!important}
+.option-btn.reveal{background:rgba(80,200,80,.08)!important;border-color:rgba(80,200,80,.3)!important}
+.option-label{font-family:'Cinzel',serif;font-weight:700;font-size:1rem;min-width:24px;opacity:.6}
+.crystal-earn{font-family:'Cinzel',serif;font-size:1.8rem;text-align:center;padding:16px;animation:bounceIn .5s ease}
+@keyframes bounceIn{0%{transform:scale(0)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+.coaching-box{background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.2);border-radius:12px;padding:20px;margin-top:16px;font-style:italic;line-height:1.7;font-size:1rem}
+.coaching-citation{font-size:.8rem;color:var(--muted);margin-top:8px;font-style:normal;font-family:'Cinzel',serif}
+.waiting-others{text-align:center;padding:20px;color:var(--muted)}
+.waiting-dot{display:inline-block;animation:dotBounce 1.4s infinite}
+.waiting-dot:nth-child(2){animation-delay:.2s}
+.waiting-dot:nth-child(3){animation-delay:.4s}
+@keyframes dotBounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-8px)}}
+
+/* ─── LEADERBOARD ─── */
+.leaderboard{list-style:none}
+.lb-row{display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--surface2);border-radius:12px;margin-bottom:10px;transition:.3s;border:1px solid transparent}
+.lb-row:first-child{border-color:rgba(255,215,0,.3);background:rgba(255,215,0,.05)}
+.lb-row:nth-child(2){border-color:rgba(192,192,192,.3);background:rgba(192,192,192,.03)}
+.lb-row:nth-child(3){border-color:rgba(205,127,50,.3);background:rgba(205,127,50,.03)}
+.lb-rank{font-family:'Cinzel',serif;font-weight:900;font-size:1.2rem;width:36px;text-align:center}
+.lb-avatar{font-size:1.8rem}
+.lb-name{flex:1;font-family:'Cinzel',serif;font-weight:600}
+.lb-crystals{font-family:'Cinzel',serif;font-weight:700;font-size:1.1rem;color:var(--gold)}
+.lb-zone-scores{display:flex;gap:6px}
+.lb-zone-dot{width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;font-family:'Cinzel',serif}
+.dot-3{background:rgba(80,200,80,.3);border-color:rgba(80,200,80,.5);color:#80ff80}
+.dot-2{background:rgba(255,200,0,.2);border-color:rgba(255,200,0,.4);color:#ffcc00}
+.dot-1{background:rgba(255,100,50,.2);border-color:rgba(255,100,50,.4);color:#ff8050}
+.dot-0{background:rgba(100,100,100,.2);color:var(--muted)}
+
+/* ─── ZONE COMPLETE ─── */
+.zone-restored{text-align:center;padding:24px;animation:glowPulse 2s ease-in-out}
+@keyframes glowPulse{0%{opacity:0;transform:scale(.8)}50%{opacity:1;transform:scale(1.05)}100%{transform:scale(1)}}
+.restored-emoji{font-size:4rem;display:block;margin-bottom:12px}
+.zone-crystal-breakdown{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.crystal-chip{background:var(--surface2);border-radius:10px;padding:8px 14px;display:flex;align-items:center;gap:8px;font-family:'Cinzel',serif;font-size:.85rem}
+
+/* ─── FINAL SCREEN ─── */
+.trophy{font-size:5rem;text-align:center;display:block;margin:20px 0;animation:spin .8s ease-out}
+@keyframes spin{from{transform:rotate(-360deg) scale(0)}to{transform:rotate(0) scale(1)}}
+.style-report{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:20px}
+.style-card{background:var(--surface2);border-radius:14px;padding:20px;border:1px solid rgba(255,255,255,.08)}
+.style-card h4{font-family:'Cinzel',serif;font-size:.9rem;margin-bottom:8px}
+.strength-bar{height:8px;background:rgba(255,255,255,.08);border-radius:4px;margin:6px 0;overflow:hidden}
+.strength-fill{height:100%;border-radius:4px}
+.strength-label{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+
+/* ─── PROGRESS ─── */
+.progress-row{display:flex;gap:8px;align-items:center;margin:12px 0;font-size:.9rem;color:var(--muted)}
+.progress-dot{width:10px;height:10px;border-radius:50%;background:var(--surface2);border:1px solid rgba(255,255,255,.2)}
+.progress-dot.done{background:#80ff80;border-color:#80ff80;box-shadow:0 0 6px #80ff80}
+.progress-dot.waiting{background:#ffcc00;border-color:#ffcc00;animation:pulse 1s infinite}
+
+/* ─── ZONE BACKGROUNDS ─── */
+.zone-trust .zone-name{color:#4a90d9;text-shadow:0 0 30px rgba(74,144,217,.5)}
+.zone-comm .zone-name{color:#8888cc;text-shadow:0 0 30px rgba(136,136,204,.5)}
+.zone-conflict .zone-name{color:#ff6633;text-shadow:0 0 30px rgba(255,102,51,.5)}
+.zone-reflect .zone-name{color:#ffd700;text-shadow:0 0 30px rgba(255,215,0,.5)}
+.zone-peak .zone-name{color:#aaddff;text-shadow:0 0 30px rgba(170,221,255,.5)}
+.zone-trust .zone-scenario{border-color:#4a90d9}
+.zone-comm .zone-scenario{border-color:#8888cc}
+.zone-conflict .zone-scenario{border-color:#ff6633}
+.zone-reflect .zone-scenario{border-color:#ffd700}
+.zone-peak .zone-scenario{border-color:#aaddff}
+
+/* ─── MISC ─── */
+.text-center{text-align:center}
+.text-muted{color:var(--muted)}
+.mb-4{margin-bottom:16px}
+.mb-8{margin-bottom:32px}
+.flex{display:flex}
+.flex-center{display:flex;align-items:center;justify-content:center}
+.gap-2{gap:8px}
+.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:.8rem;font-family:'Cinzel',serif;font-weight:600}
+.badge-host{background:rgba(255,215,0,.15);color:var(--gold);border:1px solid rgba(255,215,0,.3)}
+.badge-you{background:rgba(106,61,232,.2);color:#b088ff;border:1px solid rgba(106,61,232,.3)}
+.answered-count{font-family:'Cinzel',serif;font-size:.9rem;text-align:center;color:var(--muted);margin:8px 0}
+.single-player-note{text-align:center;font-size:.9rem;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div id="particles"></div>
+<div id="app">
+
+<!-- ══ LANDING ══ -->
+<div id="screen-landing" class="screen active">
+  <div class="game-title">
+    <div class="rune-line">⚔️ 🏔️ ✦ 🏛️ ✦ 🔥 ⚔️</div>
+    <h1>TeamQuest</h1>
+    <div class="subtitle">The Leadership Journey</div>
+  </div>
+  <div class="card card-glow" style="max-width:480px;margin:0 auto">
+    <div class="error-msg" id="landing-error"></div>
+    <div class="input-group">
+      <label>Your Name</label>
+      <input id="player-name" type="text" placeholder="Enter your name..." maxlength="20">
+    </div>
+    <button class="btn btn-gold btn-block" onclick="createRoom()">⚔️ Create Room (Host)</button>
+    <div class="divider">or</div>
+    <div class="input-group">
+      <label>Room Code</label>
+      <input id="join-code" type="text" placeholder="ABCD" maxlength="4" style="text-transform:uppercase;letter-spacing:6px;font-family:'Cinzel',serif;font-size:1.4rem;text-align:center">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="joinRoom()">🚪 Join Room</button>
+    <div class="single-player-note">👤 No code? Create a room and play solo or share code with 2–4 players</div>
+  </div>
+</div>
+
+<!-- ══ LOBBY ══ -->
+<div id="screen-lobby" class="screen">
+  <div class="text-center mb-8">
+    <div style="font-family:'Cinzel',serif;font-size:.9rem;color:var(--muted);letter-spacing:4px;text-transform:uppercase;margin-bottom:8px">Room Code</div>
+    <div class="room-code" id="display-code">----</div>
+    <div style="font-size:.9rem;color:var(--muted);margin-top:8px">Share this code with your classmates • Up to 4 players</div>
+  </div>
+  <div class="card" style="max-width:700px;margin:0 auto">
+    <h3 style="font-family:'Cinzel',serif;margin-bottom:20px;text-align:center">⚔️ Choose Your Character</h3>
+    <div class="char-grid" id="char-grid"></div>
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:20px 0">
+    <h3 style="font-family:'Cinzel',serif;margin-bottom:16px">Adventurers <span id="player-count" style="color:var(--muted);font-weight:400">(0/4)</span></h3>
+    <div class="player-grid" id="player-grid"></div>
+    <div id="host-controls" style="display:none;text-align:center;margin-top:20px">
+      <button class="btn btn-gold" id="start-btn" onclick="startGame()" disabled>🗺️ Begin the Journey</button>
+      <div style="font-size:.85rem;color:var(--muted);margin-top:8px" id="start-hint">Select a character to begin</div>
+    </div>
+    <div id="waiting-host" style="display:none;text-align:center;margin-top:20px;color:var(--muted);font-family:'Cinzel',serif;font-size:.9rem">
+      ✨ Waiting for host to begin the journey...
+    </div>
+  </div>
+</div>
+
+<!-- ══ ZONE INTRO ══ -->
+<div id="screen-zone-intro" class="screen">
+  <div id="zone-intro-content" style="max-width:700px;margin:0 auto">
+    <div class="zone-map" id="intro-zone-map"></div>
+    <div class="card">
+      <div id="zone-intro-inner"></div>
+      <div id="zone-intro-controls" style="text-align:center;margin-top:24px">
+        <div id="host-zone-start" style="display:none">
+          <button class="btn btn-gold" onclick="startZone()">⚡ Launch Zone Challenge!</button>
+        </div>
+        <div id="player-zone-wait" style="display:none;color:var(--muted);font-family:'Cinzel',serif;font-size:.9rem">
+          ⏳ Waiting for host to launch the challenge...
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ QUESTION ══ -->
+<div id="screen-question" class="screen">
+  <div style="max-width:700px;margin:0 auto">
+    <div class="zone-map" id="q-zone-map"></div>
+    <div class="card" id="question-card">
+      <div class="question-zone" id="q-zone-label"></div>
+      <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+        <div style="font-size:.85rem;color:var(--muted);font-family:'Cinzel',serif">TIME REMAINING</div>
+        <div class="timer-text" id="timer-text">30</div>
+      </div>
+      <div class="timer-bar"><div class="timer-fill" id="timer-fill" style="width:100%"></div></div>
+      <div class="question-text" id="question-text"></div>
+      <div class="options" id="options-grid"></div>
+      <div id="answer-reveal" style="display:none">
+        <div class="crystal-earn" id="crystal-display"></div>
+        <div class="coaching-box" id="coaching-text"></div>
+        <div class="coaching-citation" id="coaching-citation"></div>
+        <div class="waiting-others" id="waiting-others">
+          <div style="margin-bottom:8px">Waiting for others<span class="waiting-dot">.</span><span class="waiting-dot">.</span><span class="waiting-dot">.</span></div>
+          <div id="answered-progress"></div>
+        </div>
+      </div>
+    </div>
+    <div id="live-lb-card" class="card" style="display:none">
+      <h4 style="font-family:'Cinzel',serif;margin-bottom:12px;font-size:.85rem;letter-spacing:2px;color:var(--muted)">LIVE LEADERBOARD</h4>
+      <ul class="leaderboard" id="live-lb"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ZONE COMPLETE ══ -->
+<div id="screen-zone-complete" class="screen">
+  <div style="max-width:700px;margin:0 auto">
+    <div class="card">
+      <div id="zone-complete-inner"></div>
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:24px 0">
+      <h3 style="font-family:'Cinzel',serif;margin-bottom:16px;text-align:center">📊 Leaderboard</h3>
+      <ul class="leaderboard" id="zone-lb"></ul>
+      <div id="next-zone-controls" style="text-align:center;margin-top:24px">
+        <div id="host-next" style="display:none">
+          <button class="btn btn-gold" id="next-btn" onclick="nextZone()">Continue Quest →</button>
+        </div>
+        <div id="player-next-wait" style="display:none;color:var(--muted);font-family:'Cinzel',serif;font-size:.9rem">⏳ Waiting for host to continue...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAME OVER ══ -->
+<div id="screen-game-over" class="screen">
+  <div style="max-width:800px;margin:0 auto">
+    <div class="card">
+      <span class="trophy">🏆</span>
+      <h2 style="font-family:'Cinzel',serif;text-align:center;font-size:2rem;margin-bottom:8px;color:var(--gold)">The Grid is Restored!</h2>
+      <p style="text-align:center;color:var(--muted);margin-bottom:24px;font-style:italic">All five zones have been healed. Leadership wisdom prevails.</p>
+      <h3 style="font-family:'Cinzel',serif;margin-bottom:16px;text-align:center">🏅 Final Standings</h3>
+      <ul class="leaderboard" id="final-lb"></ul>
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:24px 0">
+      <h3 style="font-family:'Cinzel',serif;margin-bottom:6px;text-align:center">📜 Leadership Style Reports</h3>
+      <p style="text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:20px">Based on which zones each player excelled in</p>
+      <div class="style-report" id="style-report"></div>
+      <div style="text-align:center;margin-top:32px">
+        <button class="btn btn-primary" onclick="playAgain()">⚔️ Play Again</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const socket = io();
+let state = {
+  roomCode: null, playerId: null, playerName: null,
+  isHost: false, character: null, currentZone: 0,
+  timerInterval: null, questionStartTime: null, answered: false
+};
+
+const CHARS = [
+  { id:'visionary', name:'The Visionary', icon:'👁️', color:'#6a3de8', desc:'Sees patterns others miss. Strategic & big-picture.' },
+  { id:'coach', name:'The Coach', icon:'🤝', color:'#2ea84e', desc:'Develops others. Warm, empowering, and people-first.' },
+  { id:'diplomat', name:'The Diplomat', icon:'🕊️', color:'#8b44c8', desc:'Builds bridges. Calm in conflict, skilled at consensus.' },
+  { id:'strategist', name:'The Strategist', icon:'⚡', color:'#c87c20', desc:'Executes with precision. Results-driven and decisive.' }
+];
+
+const ZONE_EMOJIS = ['🕳️','⛰️','🔥','🏛️','🏔️'];
+const ZONE_NAMES = ['Trust Caverns','Comm. Cliffs','Conflict Forge','Reflection Temple','Performance Peak'];
+const ZONE_COLORS = ['#4a90d9','#8888cc','#ff6633','#ffd700','#aaddff'];
+
+// ─── PARTICLES ───────────────────────────────────────────────────────────────
+(function initParticles(){
+  const c = document.getElementById('particles');
+  for(let i=0;i<25;i++){
+    const p = document.createElement('div');
+    p.className='particle';
+    const size = Math.random()*4+1;
+    const colors = ['#4a90d9','#8888cc','#ffd700','#ff6633','#aaddff'];
+    p.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${8+Math.random()*12}s;animation-delay:${-Math.random()*20}s`;
+    c.appendChild(p);
+  }
+})();
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function showError(id,msg){ const el=document.getElementById(id); el.textContent=msg; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),4000); }
+function charById(id){ return CHARS.find(c=>c.id===id)||{icon:'❓',name:'Unknown',color:'#666',desc:''}; }
+
+function buildZoneMap(currentZone, containerId){
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  el.innerHTML = ZONE_EMOJIS.map((e,i)=>{
+    let cls = i < currentZone ? 'completed' : i === currentZone ? 'current' : 'locked';
+    return `<div class="zone-pip ${cls}" title="${ZONE_NAMES[i]}">${e}</div>`;
+  }).join('');
+}
+
+function buildLeaderboard(lb, containerId){
+  const medals = ['🥇','🥈','🥉','4️⃣'];
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  el.innerHTML = lb.map((p,i)=>{
+    const ch = charById(p.character);
+    const zoneDots = p.zoneScores.map(s=>{
+      const cls = s===3?'dot-3':s===2?'dot-2':s===1?'dot-1':'dot-0';
+      return `<div class="lb-zone-dot ${cls}">${s||'·'}</div>`;
+    }).join('');
+    const isYou = p.id === state.playerId ? ' <span class="badge badge-you">YOU</span>' : '';
+    return `<li class="lb-row">
+      <span class="lb-rank">${medals[i]||i+1}</span>
+      <span class="lb-avatar">${ch.icon}</span>
+      <span class="lb-name">${p.name}${isYou}</span>
+      <span class="lb-zone-scores">${zoneDots}</span>
+      <span class="lb-crystals">💎 ${p.crystals}</span>
+    </li>`;
+  }).join('');
+}
+
+function buildPlayerGrid(players){
+  const grid = document.getElementById('player-grid');
+  document.getElementById('player-count').textContent = `(${players.length}/4)`;
+  grid.innerHTML = players.map(p=>{
+    const ch = charById(p.character);
+    const youBadge = p.id===state.playerId ? ' <span class="badge badge-you" style="font-size:.65rem">YOU</span>' : '';
+    const hostBadge = p.id===state.roomCode ? '' : ''; // handled separately
+    return `<div class="player-card ${p.ready?'ready':''}">
+      <div class="player-avatar">${p.character?ch.icon:'❓'}</div>
+      <div class="player-name">${p.name}${youBadge}</div>
+      <div class="player-status ${p.ready?'ready':''}">${p.ready?`${ch.name}`:'Choosing character...'}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── ACTIONS ─────────────────────────────────────────────────────────────────
+function createRoom(){
+  const name = document.getElementById('player-name').value.trim();
+  if(!name) return showError('landing-error','Please enter your name first!');
+  state.playerName = name;
+  socket.emit('create_room', { name });
+}
+
+function joinRoom(){
+  const name = document.getElementById('player-name').value.trim();
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if(!name) return showError('landing-error','Please enter your name first!');
+  if(!code || code.length!==4) return showError('landing-error','Please enter a valid 4-letter room code.');
+  state.playerName = name;
+  socket.emit('join_room', { code, name });
+}
+
+function selectCharacter(charId){
+  if(state.character) return;
+  state.character = charId;
+  socket.emit('select_character', { code: state.roomCode, character: charId });
+  document.querySelectorAll('.char-card').forEach(c=>{
+    c.style.opacity = c.dataset.char===charId ? '1' : '0.4';
+    if(c.dataset.char===charId){ c.classList.add('selected'); c.style.borderColor=charById(charId).color; }
+  });
+}
+
+function startGame(){
+  socket.emit('start_game', { code: state.roomCode });
+}
+
+function startZone(){
+  socket.emit('start_zone', { code: state.roomCode });
+}
+
+function nextZone(){
+  socket.emit('next_zone', { code: state.roomCode });
+}
+
+function submitAnswer(answer){
+  if(state.answered) return;
+  state.answered = true;
+  clearInterval(state.timerInterval);
+  const timeMs = Date.now() - state.questionStartTime;
+  socket.emit('submit_answer', { code: state.roomCode, answer, timeMs });
+  document.querySelectorAll('.option-btn').forEach(b=>b.disabled=true);
+}
+
+function playAgain(){
+  location.reload();
+}
+
+// ─── SOCKET EVENTS ────────────────────────────────────────────────────────────
+socket.on('connect', ()=>{ state.playerId = socket.id; });
+
+socket.on('error', ({ message })=>{
+  showError('landing-error', message);
+});
+
+socket.on('room_created', ({ room })=>{
+  state.roomCode = room.code;
+  state.isHost = true;
+  setupLobby(room);
+  show('screen-lobby');
+});
+
+socket.on('room_joined', ({ room })=>{
+  state.roomCode = room.code;
+  state.isHost = false;
+  setupLobby(room);
+  show('screen-lobby');
+});
+
+socket.on('room_updated', ({ room })=>{
+  updateLobby(room);
+});
+
+socket.on('player_joined', ({ room })=>{ updateLobby(room); });
+socket.on('player_left', ({ name, room })=>{
+  updateLobby(room);
+  // small toast
+});
+
+function setupLobby(room){
+  document.getElementById('display-code').textContent = room.code;
+  // Build char grid
+  const grid = document.getElementById('char-grid');
+  grid.innerHTML = CHARS.map(c=>`
+    <div class="char-card" data-char="${c.id}" onclick="selectCharacter('${c.id}')" style="border-color:rgba(255,255,255,.1)">
+      <div class="icon">${c.icon}</div>
+      <div class="char-name">${c.name}</div>
+      <div class="char-desc">${c.desc}</div>
+    </div>`).join('');
+  if(state.isHost){
+    document.getElementById('host-controls').style.display='block';
+    document.getElementById('waiting-host').style.display='none';
+  } else {
+    document.getElementById('host-controls').style.display='none';
+    document.getElementById('waiting-host').style.display='block';
+  }
+  updateLobby(room);
+}
+
+function updateLobby(room){
+  buildPlayerGrid(room.players);
+  if(state.isHost){
+    const me = room.players.find(p=>p.id===socket.id);
+    const startBtn = document.getElementById('start-btn');
+    const hint = document.getElementById('start-hint');
+    if(me?.ready){
+      startBtn.disabled = false;
+      hint.textContent = `${room.players.length} player${room.players.length>1?'s':''} in room — Start when ready!`;
+    } else {
+      startBtn.disabled = true;
+      hint.textContent = 'Select a character to begin';
+    }
+  }
+}
+
+socket.on('zone_intro', ({ zone, zoneIndex, room })=>{
+  state.currentZone = zoneIndex;
+  buildZoneMap(zoneIndex, 'intro-zone-map');
+  const inner = document.getElementById('zone-intro-inner');
+  inner.innerHTML = `
+    <div class="zone-header ${zone.bg}">
+      <span class="zone-emoji">${zone.emoji}</span>
+      <div class="zone-name">${zone.name}</div>
+      <div style="font-family:'Cinzel',serif;font-size:.8rem;color:var(--muted);letter-spacing:3px;margin:8px 0">ZONE ${zoneIndex+1} OF 5</div>
+      <div class="zone-scenario">${zone.scenario}</div>
+      <div style="font-size:.9rem;color:var(--muted);margin-top:12px">🔮 Apply your leadership wisdom to restore this zone</div>
+    </div>`;
+  if(state.isHost){
+    document.getElementById('host-zone-start').style.display='block';
+    document.getElementById('player-zone-wait').style.display='none';
+  } else {
+    document.getElementById('host-zone-start').style.display='none';
+    document.getElementById('player-zone-wait').style.display='block';
+  }
+  show('screen-zone-intro');
+});
+
+socket.on('question', ({ zone, zoneIndex, question, timeLimit })=>{
+  state.answered = false;
+  state.questionStartTime = Date.now();
+  buildZoneMap(zoneIndex, 'q-zone-map');
+
+  document.getElementById('q-zone-label').innerHTML = `
+    <span style="font-size:1.2rem">${zone.emoji}</span>
+    <span class="question-zone-name" style="color:var(--muted)">${zone.name}</span>`;
+  document.getElementById('question-text').textContent = question.text;
+  document.getElementById('answer-reveal').style.display='none';
+  document.getElementById('live-lb-card').style.display='none';
+
+  const labels = ['A','B','C','D'];
+  document.getElementById('options-grid').innerHTML = question.options.map((opt,i)=>`
+    <button class="option-btn" onclick="submitAnswer(${i})" data-idx="${i}">
+      <span class="option-label">${labels[i]}</span>
+      <span>${opt}</span>
+    </button>`).join('');
+
+  // Timer
+  clearInterval(state.timerInterval);
+  let elapsed = 0;
+  const total = timeLimit;
+  const fill = document.getElementById('timer-fill');
+  const timerText = document.getElementById('timer-text');
+  fill.style.width='100%';
+  fill.classList.remove('urgent');
+
+  state.timerInterval = setInterval(()=>{
+    elapsed += 100;
+    const pct = Math.max(0, 100 - (elapsed/total*100));
+    fill.style.width = pct+'%';
+    const secs = Math.max(0, Math.ceil((total-elapsed)/1000));
+    timerText.textContent = secs;
+    if(pct < 30) fill.classList.add('urgent');
+    if(elapsed >= total) clearInterval(state.timerInterval);
+  }, 100);
+
+  show('screen-question');
+});
+
+socket.on('answer_result', ({ correct, crystals, correctAnswer, coaching, citation, options })=>{
+  clearInterval(state.timerInterval);
+  document.getElementById('timer-fill').style.width = '0%';
+
+  document.querySelectorAll('.option-btn').forEach((btn,i)=>{
+    btn.disabled = true;
+    if(i === correctAnswer) btn.classList.add('correct');
+    else if(btn.classList.contains('selected')) btn.classList.add('wrong');
+  });
+
+  const selectedBtn = document.querySelector(`.option-btn[data-idx="${correctAnswer}"]`);
+  if(selectedBtn) selectedBtn.classList.add('correct');
+
+  const display = document.getElementById('crystal-display');
+  if(correct){
+    display.innerHTML = `💎 +${crystals} Crystal${crystals>1?'s':''}!${crystals===3?' <span style="color:#ffd700">⚡ SPEED BONUS!</span>':''}`;
+    display.style.color = '#80ff80';
+  } else {
+    display.innerHTML = `❌ Not quite! <span style="color:var(--muted)">+0 Crystals</span>`;
+    display.style.color = '#ff8080';
+  }
+
+  document.getElementById('coaching-text').textContent = `📖 ${coaching}`;
+  document.getElementById('coaching-citation').textContent = `Source: ${citation}`;
+  document.getElementById('answer-reveal').style.display = 'block';
+  document.getElementById('answered-progress').textContent = '';
+});
+
+socket.on('answer_progress', ({ answered, total, leaderboard })=>{
+  document.getElementById('answered-progress').textContent = `${answered}/${total} answered`;
+  if(leaderboard && leaderboard.length > 0){
+    document.getElementById('live-lb-card').style.display='block';
+    buildLeaderboard(leaderboard, 'live-lb');
+  }
+});
+
+socket.on('zone_complete', ({ zone, zoneIndex, room, leaderboard })=>{
+  clearInterval(state.timerInterval);
+  const inner = document.getElementById('zone-complete-inner');
+  inner.innerHTML = `
+    <div class="zone-restored ${zone.bg}">
+      <span class="restored-emoji">${zone.emoji}</span>
+      <h2 class="zone-name" style="font-size:1.8rem">${zone.name} — RESTORED</h2>
+      <p style="color:var(--muted);margin-top:8px;font-style:italic">${zone.restored}</p>
+    </div>
+    <div class="zone-crystal-breakdown">
+      ${room.players.map(p=>{
+        const ch=charById(p.character);
+        const score=p.zoneScores[zoneIndex];
+        return `<div class="crystal-chip">${ch.icon} ${p.name}: <strong style="color:var(--gold)">💎${score}</strong></div>`;
+      }).join('')}
+    </div>`;
+
+  buildLeaderboard(leaderboard, 'zone-lb');
+
+  const nextBtn = document.getElementById('next-btn');
+  nextBtn.textContent = zoneIndex < 4 ? `Enter ${['⛰️','🔥','🏛️','🏔️'][zoneIndex]} Zone ${zoneIndex+2} →` : '🏆 Reveal Final Results →';
+
+  if(state.isHost){
+    document.getElementById('host-next').style.display='block';
+    document.getElementById('player-next-wait').style.display='none';
+  } else {
+    document.getElementById('host-next').style.display='none';
+    document.getElementById('player-next-wait').style.display='block';
+  }
+  show('screen-zone-complete');
+});
+
+socket.on('game_over', ({ room, leaderboard })=>{
+  buildLeaderboard(leaderboard, 'final-lb');
+
+  const ZONE_INFO = [
+    { name:'Trust Builder', desc:'You instinctively build psychological safety and deep relational bonds.', emoji:'🕳️', color:ZONE_COLORS[0] },
+    { name:'Master Communicator', desc:'You excel at creating clarity, solidarity, and commitment.', emoji:'⛰️', color:ZONE_COLORS[1] },
+    { name:'Conflict Navigator', desc:'You channel tension into creative energy and honest dialogue.', emoji:'🔥', color:ZONE_COLORS[2] },
+    { name:'Reflective Leader', desc:'You create the space and structure for teams to learn and grow.', emoji:'🏛️', color:ZONE_COLORS[3] },
+    { name:'Performance Architect', desc:'You build the clarity and shared understanding that drives peak performance.', emoji:'🏔️', color:ZONE_COLORS[4] }
+  ];
+
+  const report = document.getElementById('style-report');
+  report.innerHTML = leaderboard.map(player=>{
+    const ch = charById(player.character);
+    const total = player.zoneScores.reduce((a,b)=>a+b,0);
+    const strengths = player.zoneScores.map((s,i)=>({s,i})).sort((a,b)=>b.s-a.s);
+    const top = strengths.filter(x=>x.s>0);
+    const topZone = top[0] ? ZONE_INFO[top[0].i] : ZONE_INFO[0];
+    const isYou = player.id === state.playerId;
+
+    return `<div class="style-card" style="border-color:${isYou?'rgba(106,61,232,.4)':'rgba(255,255,255,.08)'}">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="font-size:2rem">${ch.icon}</span>
+        <div>
+          <div style="font-family:'Cinzel',serif;font-weight:700;font-size:.95rem">${player.name}${isYou?' <span class="badge badge-you" style="font-size:.65rem">YOU</span>':''}</div>
+          <div style="font-size:.8rem;color:var(--muted)">${ch.name} • 💎${total} Crystals</div>
+        </div>
+      </div>
+      <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px;margin-bottom:12px">
+        <div style="font-size:.75rem;color:var(--muted);font-family:'Cinzel',serif;letter-spacing:2px;margin-bottom:4px">NATURAL STRENGTH</div>
+        <div style="font-size:.9rem;color:${topZone.color};font-family:'Cinzel',serif;font-weight:600">${topZone.emoji} ${topZone.name}</div>
+        <div style="font-size:.8rem;color:var(--muted);margin-top:4px">${topZone.desc}</div>
+      </div>
+      ${ZONE_INFO.map((z,i)=>{
+        const score = player.zoneScores[i];
+        const pct = (score/3)*100;
+        return `<div class="strength-label"><span>${z.emoji} ${z.name}</span><span style="color:${z.color}">${'💎'.repeat(score)}${'·'.repeat(3-score)}</span></div>
+          <div class="strength-bar"><div class="strength-fill" style="width:${pct}%;background:${z.color};opacity:.8"></div></div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+
+  show('screen-game-over');
+});
+
+// ─── KEYBOARD ────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){
+    const landing = document.getElementById('screen-landing');
+    if(landing.classList.contains('active')){
+      const code = document.getElementById('join-code').value.trim();
+      code ? joinRoom() : createRoom();
+    }
+  }
+  const qScreen = document.getElementById('screen-question');
+  if(qScreen.classList.contains('active') && !state.answered){
+    const map = {'1':0,'2':1,'3':2,'4':3,'a':0,'b':1,'c':2,'d':3};
+    const idx = map[e.key.toLowerCase()];
+    if(idx !== undefined) submitAnswer(idx);
+  }
+});
+</script>
+</body>
+</html>
